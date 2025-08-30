@@ -1,0 +1,7 @@
+- hosts: obs_win
+  gather_facts: yes
+  vars:
+      ansible_connection: winrm
+      obs_python_exe: python
+  roles:
+      - obs_ws_apply

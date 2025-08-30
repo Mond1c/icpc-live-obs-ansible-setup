@@ -1,0 +1,36 @@
+- name: Linux/macOS tasks
+  ansible.builtin.include_tasks: linux.yml
+  when: ansible_system != "Windows"
+
+- name: Windows tasks
+  ansible.builtin.include_tasks: windows.yml
+  when: ansible_system == "Windows"
+
+- name: Deploy example OBS config file (Linux/macOS)
+  ansible.builtin.copy:
+    src: example_config.yaml
+    dest: "{{ obs_config_path }}.example"
+  when: ansible_system != "Windows" and obs_deploy_example | default(false)
+
+- name: Deploy example OBS config file (Windows)
+  ansible.windows.win_copy:
+    src: example_config.yaml
+    dest: "{{ obs_config_path }}.example"
+  when: ansible_system == "Windows" and obs_deploy_example | default(false)
+
+- name: Check if OBS WebSocket port is open
+  ansible.builtin.wait_for:
+    port: "{{ obs_ws_port }}"
+    host: "{{ obs_ws_host }}"
+    timeout: 5
+  register: obs_port_check
+  ignore_errors: yes
+  when: obs_apply_on_deploy | default(true)
+
+- name: Warning if OBS WebSocket is not available
+  ansible.builtin.debug:
+    msg: "WARNING: OBS WebSocket port {{ obs_ws_port }} is not responding on {{ obs_ws_host }}. Make sure OBS is running with WebSocket enabled."
+  when: 
+    - obs_apply_on_deploy | default(true)
+    - obs_port_check is defined
+    - obs_port_check.failed | default(false)

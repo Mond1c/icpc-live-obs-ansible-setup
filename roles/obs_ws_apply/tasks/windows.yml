@@ -1,0 +1,78 @@
+- name: Ensure base dir exists (Windows)
+  ansible.windows.win_file:
+    path: "{{ obs_base_dir }}"
+    state: directory
+
+- name: Ensure Chocolatey installed
+  ansible.windows.win_chocolatey:
+    name: chocolatey
+    state: present
+
+- name: Install OBS Studio (Windows)
+  ansible.windows.win_chocolatey:
+    name: obs-studio
+    state: present
+    upgrade: yes
+
+- name: Resolve OBS AppData path (Windows)
+  ansible.windows.win_environment:
+    state: present
+    name: APPDATA
+  register: obs_appdata_env
+
+- name: Ensure websocket settings (Windows)
+  ansible.windows.win_ini_file:
+    path: "{{ obs_appdata_env.environment.APPDATA }}\\obs-studio\\global.ini"
+    section: Websocket
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+  loop:
+    - { option: ServerEnabled, value: "true" }
+    - { option: ServerPort,     value: "{{ obs_ws_port }}" }
+    - { option: ServerPassword, value: "{{ obs_ws_password }}" }
+    - { option: AuthRequired,   value: "true" }
+
+- name: Open firewall port (Windows Defender)
+  ansible.windows.win_firewall_rule:
+    name: "OBS WebSocket {{ obs_ws_port }}"
+    localport: "{{ obs_ws_port }}"
+    action: allow
+    direction: in
+    protocol: tcp
+    state: present
+    enabled: yes
+
+- name: Install pip packages (Windows)
+  ansible.windows.win_pip:
+    name: "{{ obs_python_packages }}"
+    executable: "{{ obs_python_exe }}"
+  register: pip_install_result
+  ignore_errors: yes
+
+- name: Display pip install result (Windows)
+  ansible.builtin.debug:
+    msg: "Pip packages installation: {{ 'successful' if not pip_install_result.failed else 'failed - ' + pip_install_result.msg | default('unknown error') }}"
+
+- name: Copy reconciler script (Windows)
+  ansible.windows.win_copy:
+    src: obs_apply_config.py
+    dest: "{{ obs_script_path }}"
+
+- name: Render declarative OBS config (Windows)
+  ansible.windows.win_template:
+    src: obs_config.yaml.j2
+    dest: "{{ obs_config_path }}"
+
+- name: Apply OBS config (Windows)
+  ansible.windows.win_command: >-
+    {{ obs_python_exe }} "{{ obs_script_path }}" "{{ obs_config_path }}"
+    --host "{{ obs_ws_host }}" --port "{{ obs_ws_port }}" --password "{{ obs_ws_password }}"
+  changed_when: false
+  when: obs_apply_on_deploy | default(true)
+  ignore_errors: yes
+  register: obs_apply_result_win
+
+- name: Display OBS apply result (Windows)
+  ansible.builtin.debug:
+    var: obs_apply_result_win
+  when: obs_apply_result_win is defined

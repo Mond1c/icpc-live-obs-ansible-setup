@@ -1,0 +1,5 @@
+- hosts: obs_linux
+  gather_facts: yes
+  become: true
+  roles:
+    - obs_ws_apply

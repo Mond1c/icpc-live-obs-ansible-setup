@@ -1,0 +1,112 @@
+- name: Ensure base dir exists (Linux)
+  ansible.builtin.file:
+      path: "{{ obs_base_dir }}"
+      state: directory
+      mode: "0755"
+
+- name: Enable RPM Fusion (free) - Fedora
+  ansible.builtin.command: >
+      dnf install -y https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-{{ ansible_distribution_major_version }}.noarch.rpm
+  args: { creates: "/etc/yum.repos.d/rpmfusion-free.repo" }
+  become: true
+  when: ansible_distribution == "Fedora"
+
+- name: Enable RPM Fusion (nonfree) - Fedora
+  ansible.builtin.command: >
+      dnf install -y https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-{{ ansible_distribution_major_version }}.noarch.rpm
+  args: { creates: "/etc/yum.repos.d/rpmfusion-nonfree.repo" }
+  become: true
+  when: ansible_distribution == "Fedora"
+
+- name: Install OBS Studio - Fedora
+  ansible.builtin.dnf:
+      name: obs-studio
+      state: present
+  become: true
+  when: ansible_distribution == "Fedora"
+
+- name: Install OBS Studio - Ubuntu/Debian
+  ansible.builtin.apt:
+      name: obs-studio
+      state: present
+      update_cache: yes
+  become: true
+  when: ansible_distribution in ["Ubuntu", "Debian"]
+
+- name: Ensure OBS config directory (Linux/macOS)
+  ansible.builtin.file:
+      path: "{{ ansible_env.HOME }}/.config/obs-studio"
+      state: directory
+      mode: "0755"
+  when: ansible_distribution != "Windows"
+
+- name: Ensure websocket settings (Linux/macOS)
+  ansible.builtin.ini_file:
+      path: "{{ ansible_env.HOME }}/.config/obs-studio/global.ini"
+      section: Websocket
+      option: "{{ item.option }}"
+      value: "{{ item.value }}"
+      mode: "0644"
+      create: yes
+  loop:
+      - { option: ServerEnabled, value: "true" }
+      - { option: ServerPort, value: "{{ obs_ws_port }}" }
+      - { option: ServerPassword, value: "{{ obs_ws_password }}" }
+      - { option: AuthRequired, value: "true" }
+  when: ansible_distribution != "Windows"
+
+- name: Open firewall port (Fedora firewalld)
+  ansible.posix.firewalld:
+      port: "{{ obs_ws_port }}/tcp"
+      permanent: true
+      state: enabled
+      immediate: true
+  become: true
+  when: ansible_distribution == "Fedora"
+
+- name: Ensure Python pip (Linux)
+  ansible.builtin.package:
+      name: "{{ obs_linux_python_pkg }}"
+      state: present
+  become: true
+  when: ansible_distribution != "MacOSX"
+
+- name: Ensure Python pip (macOS)
+  community.general.homebrew:
+      name: python
+      state: present
+  when: ansible_distribution == "MacOSX"
+
+- name: Install pip packages (Linux/macOS)
+  ansible.builtin.pip:
+      name: "{{ obs_python_packages }}"
+      executable: pip3
+  when: ansible_distribution != "Windows"
+
+- name: Copy reconciler script (Linux/macOS)
+  ansible.builtin.copy:
+      src: obs_apply_config.py
+      dest: "{{ obs_script_path }}"
+      mode: "0755"
+  when: ansible_distribution != "Windows"
+
+- name: Render declarative OBS config (Linux/macOS)
+  ansible.builtin.template:
+      src: obs_config.yaml.j2
+      dest: "{{ obs_config_path }}"
+      mode: "0644"
+  when: ansible_distribution != "Windows" and not (obs_deploy_example | default(false))
+
+- name: Apply OBS config (Linux/macOS)
+  ansible.builtin.command: >-
+      python3 "{{ obs_script_path }}" "{{ obs_config_path }}"
+      --host "{{ obs_ws_host }}" --port "{{ obs_ws_port }}" --password "{{ obs_ws_password }}"
+  changed_when: false
+  when: obs_apply_on_deploy | default(true) and ansible_distribution != "Windows"
+  ignore_errors: yes
+  register: obs_apply_result
+
+- name: Display OBS apply result (Linux/macOS)
+  ansible.builtin.debug:
+      var: obs_apply_result
+  when: obs_apply_result is defined and ansible_distribution != "Windows"

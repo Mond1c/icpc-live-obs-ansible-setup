@@ -1,0 +1,104 @@
+#   python obs_apply_config.py example_config.yaml --host 127.0.0.1 --port 4455 --password YOUR_PW
+
+inputs:
+    time.yandex.ru:
+        kind: browser_source
+        settings:
+            url: "https://vkvideo.ru/video-183307036_456240309?ref_domain=webinar.buhexpert8.ru"
+            width: 1920
+            height: 1080
+            css: "body { background-color: rgba(0, 0, 0, 0); margin: 0px auto; overflow: hidden; }\n"
+
+    Браузер:
+        kind: browser_source
+        settings:
+            url: "http://10.25.3.74:13478/player"
+            width: 1920
+            height: 1080
+
+    photo_2024-09-07_15-58-52.jpg:
+        kind: image_source
+        settings:
+            file: "~/photo_2024-09-07_15-58-52.jpg"
+
+    "Захват окна":
+        kind: window_capture
+        settings: {}
+
+    "Захват выходного аудиопотока":
+        kind: coreaudio_output_capture
+        settings: {}
+
+    "Захват окна 2":
+        kind: window_capture
+        settings: {}
+
+    "Устройство захвата видео":
+        kind: av_capture_input
+        settings: {}
+
+scenes:
+    Сцена 2:
+        - name: Браузер
+        - name: photo_2024-09-07_15-58-52.jpg
+          transform:
+              alignment: 5
+              boundsAlignment: 0
+              boundsHeight: 1
+              boundsType: "OBS_BOUNDS_NONE"
+              boundsWidth: 1
+              cropToBounds: false
+              cropBottom: 0
+              cropLeft: 0
+              cropRight: 0
+              cropTop: 0
+              height: 1114
+              positionX: -11
+              positionY: -12
+              rotation: 0
+              scaleX: 1.041406273841858
+              scaleY: 1.041121482849121
+              sourceHeight: 1070
+              sourceWidth: 1280
+              width: 1333
+
+    Сцена 3:
+        - name: Захват окна
+        - name: Захват выходного аудиопотока
+        - name: Захват окна 2
+
+    Сцена:
+        - name: time.yandex.ru
+        - name: Устройство захвата видео
+
+outputs:
+    - outputName: "simple_file_output"
+      outputKind: "ffmpeg_muxer"
+      outputWidth: 0
+      outputHeight: 0
+      outputActive: false
+      outputFlags:
+          OBS_OUTPUT_AUDIO: true
+          OBS_OUTPUT_VIDEO: true
+          OBS_OUTPUT_ENCODED: true
+          OBS_OUTPUT_MULTI_TRACK: true
+          OBS_OUTPUT_SERVICE: false
+
+stream:
+    streamServiceType: "rtmp_common"
+    streamServiceSettings:
+        bwtest: false
+        key: "xgtg-qc0r-qkhk-u15w-egrx"
+        password: ""
+        server: "rtmps://a.rtmps.youtube.com:443/live2"
+        use_auth: false
+        username: ""
+
+status:
+    streaming: "stopped"
+    recording: "stopped"
+
+settings:
+    studioMode: true
+
+currentScene: "Сцена 2"

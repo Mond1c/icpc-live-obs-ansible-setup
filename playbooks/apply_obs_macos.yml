@@ -1,0 +1,33 @@
+---
+- hosts: obs_macos
+  gather_facts: yes
+  vars:
+      obs_python_exe: python3
+      obs_deploy_example: true
+      obs_config_path: "{{ obs_base_dir }}/example_config.yaml"
+      obs_decl_config: {}
+  roles:
+      - obs_ws_apply
+
+  pre_tasks:
+      - name: Check if running on macOS
+        assert:
+            that:
+                - ansible_distribution == "MacOSX"
+            fail_msg: "This playbook is designed for macOS systems only"
+
+  post_tasks:
+      - name: Display configuration info
+        ansible.builtin.debug:
+            msg: |
+                OBS WebSocket configuration completed!
+
+                Configuration details:
+                - Host: {{ obs_ws_host }}:{{ obs_ws_port }}
+                - Config file: {{ obs_config_path }}
+                - Script path: {{ obs_script_path }}
+
+                To manually apply configuration:
+                python3 "{{ obs_script_path }}" "{{ obs_config_path }}" --host "{{ obs_ws_host }}" --port "{{ obs_ws_port }}" --password "{{ obs_ws_password }}"
+
+                Make sure OBS is running with WebSocket enabled!

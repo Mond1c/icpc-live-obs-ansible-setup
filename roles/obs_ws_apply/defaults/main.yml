@@ -1,0 +1,18 @@
+obs_ws_host: "127.0.0.1"
+obs_ws_port: 4455
+obs_ws_password: "{{ vault_obs_ws_password | default('') }}"
+
+obs_base_dir: "{{ ansible_user_dir }}/obs-apply"
+obs_script_path: "{{ obs_base_dir }}/obs_apply_config.py"
+obs_config_path: "{{ obs_base_dir }}/example_config.yaml"
+
+obs_apply_on_deploy: true
+obs_deploy_example: false
+
+obs_python_packages:
+    - obsws-python==1.8.0
+    - PyYAML
+
+obs_python_exe: python
+
+obs_linux_python_pkg: python3-pip
